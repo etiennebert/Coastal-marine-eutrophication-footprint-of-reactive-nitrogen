@@ -50,8 +50,9 @@ rows.push(new d.TableRow({
 // body: 7 blocks x 3 rows, vertical merges on the first two columns
 DATA.forEach(([loc, sitetot, around, tops], bi) => {
   tops.forEach(([ctry, val, pct], ri) => {
-    const last = bi === DATA.length - 1 && ri === 2;
-    const bord = last ? { bottom: LINE(8) } : (ri === 2 ? { bottom: LINE(2) } : {});
+    const lastRow = ri === tops.length - 1;
+    const last = bi === DATA.length - 1 && lastRow;
+    const bord = last ? { bottom: LINE(8) } : (lastRow ? { bottom: LINE(2) } : {});
     const locRuns = [txt(loc), new d.TextRun({ font: F, size: 18, break: 1, text: "" }),
                      txt("total " + sitetot + " t yr", { size: 18, color: "444444" }),
                      txt("−1", { size: 18, color: "444444", superScript: true })];
@@ -71,7 +72,7 @@ DATA.forEach(([loc, sitetot, around, tops], bi) => {
 
 const capRuns = [
   txt("Table 1. ", { bold: true, size: 22 }),
-  txt("Countries bordering each coral-reef cLME sub-segment and the top three countries producing its eutrophication impact (mean 2015–2022, all pathways summed). ", { size: 22 }),
+  txt("Countries bordering each coral-reef cLME sub-segment and the top three economies producing its eutrophication impact (mean 2015–2022, all pathways summed). ", { size: 22 }),
   txt("For each sub-segment: the countries whose coastline borders it, and the three countries whose territorial emissions cause the largest share of its nitrogen-driven eutrophication (production-based accounting, summed over waterborne leaching, atmospheric NH", { size: 22 }),
   txt("3", { size: 22, subScript: true }),
   txt(" and NO", { size: 22 }),
@@ -85,6 +86,7 @@ const notes = [
     txt("† Emitter does not border the sub-segment — its contribution arrives by atmospheric transport (or, for waterborne inputs, through shared river basins).  ", { size: 18 }),
   ]}),
   new d.Paragraph({ children: [ txt("* GLORIA aggregate region (“Rest of Asia-Pacific”).", { size: 18 }) ]}),
+  ...(T1.batch === "anchored" ? [new d.Paragraph({ children: [ txt("‡ Navigation inside the sub-segment’s surrounding waters that belongs to no national economy (GLORIA-anchored accounting, Methods); listed separately from the three leading economies.", { size: 18 }) ]})] : []),
 ];
 
 const doc = new d.Document({

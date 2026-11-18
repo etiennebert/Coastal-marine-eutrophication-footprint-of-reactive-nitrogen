@@ -344,6 +344,13 @@ for SUB in SUBS + ["Total"]:
                      columns=[f"C_{c}" for c in c_codes]
                      ).to_csv(os.path.join(OUT_DIR, f"Sankey_{SUB}_{YEAR}_{lme}_matrix"
                                                     + SUFFIX + ".csv"))
+        # the UNPOOLED producer x consumer matrix (all 164 regions + the HH / INT bands),
+        # so that period means of traded / domestic shares and any country pair can be
+        # computed afterwards without rerunning this script (F_8-style ledgers)
+        pd.DataFrame(F, index=[f"P_{c}" for c in P_CODES[:F.shape[0]]],
+                     columns=[f"C_{c}" for c in C_CODES[:F.shape[1]]]
+                     ).to_csv(os.path.join(OUT_DIR, f"Sankey_{SUB}_{YEAR}_{lme}_fullmatrix"
+                                                    + SUFFIX + ".csv.gz"), compression="gzip")
         panels[(SUB, lme)] = dict(site=site, tot=tot, Fk=Fk,
                                   p_codes=p_codes, c_codes=c_codes)
 

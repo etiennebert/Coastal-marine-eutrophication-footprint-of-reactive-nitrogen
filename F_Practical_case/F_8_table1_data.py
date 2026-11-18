@@ -52,7 +52,12 @@ def sig3(v):
     r = round(v, -e + 2)
     return f"{r:,.0f}" if e >= 2 else f"{r:.{2 - e}f}"
 
-rows, data, joint = [], [], []
+HH_SEC  = "Road transport - household"
+INT_SEC = "Water transport - international (unassigned)"
+INT_REG = "INT_SHIP"
+PBA_DIR = os.path.join(HERE, "1. results_anchored" if ANCH else "1. results", "PBA")
+
+rows, data, joint, ship = [], [], [], {}
 for label, lme, around, border in SITES:
     parts, yrs = [], set()
     for fl in FLOWS:
@@ -63,14 +68,27 @@ for label, lme, around, border in SITES:
                 d["year"] = y
                 parts.append(d)
                 yrs.add(y)
+                if ANCH:   # add back the two flows E_1 did not see (household driving -> own
+                           # country; international shipping -> unassigned pseudo-region)
+                    pf = os.path.join(PBA_DIR, f"{fl}_{y}_{lme}_production_full.csv")
+                    if not os.path.exists(pf):
+                        raise SystemExit(f"missing {pf} - run F_5_sector_tables_from_satellite.py anchored first")
+                    full = pd.read_csv(pf)
+                    hh = (full[full.sector == HH_SEC].groupby("producer_region", as_index=False).kgO2.sum()
+                          .rename(columns={"producer_region": "region", "kgO2": "PBA_kgO2"}))
+                    it = full.loc[full.sector == INT_SEC, "kgO2"].sum()
+                    add = pd.concat([hh, pd.DataFrame({"region": [INT_REG], "PBA_kgO2": [it]})], ignore_index=True)
+                    add["year"] = y
+                    parts.append(add)
     if not parts:
         raise SystemExit(f"no CBA_vs_PBA files for {lme} in {RES} - run E_1 first")
     if sorted(yrs) != YEARS:
         raise SystemExit(f"{lme}: years found {sorted(yrs)} - E_1 must cover 2015-2022")
     D = pd.concat(parts, ignore_index=True)
     mean_t = D.groupby("region")["PBA_kgO2"].sum() / len(YEARS) / 1000.0   # t O2-eq per year
-    total = mean_t.sum()
-    top = mean_t.sort_values(ascending=False).head(3)
+    total = mean_t.sum()                                   # includes international shipping (anchored)
+    ship[label] = float(mean_t.get(INT_REG, 0.0))
+    top = mean_t.drop(INT_REG, errors="ignore").sort_values(ascending=False).head(3)   # economies only
     tops = []
     for code, v in top.items():
         name = NAME.get(code, code)
@@ -80,6 +98,11 @@ for label, lme, around, border in SITES:
                      "country": name, "bordering": code in border, "impact_t": v,
                      "share_pct": 100 * v / total})
     joint.append(100 * top.sum() / total)
+    if ANCH:   # fourth line: the flow that belongs to no national economy
+        tops.append(["International shipping‡", sig3(ship[label]), f"{100 * ship[label] / total:.1f}"])
+        rows.append({"site": label, "lme": lme, "site_total_t": total, "region": INT_REG,
+                     "country": "International shipping (unassigned)", "bordering": False,
+                     "impact_t": ship[label], "share_pct": 100 * ship[label] / total})
     data.append([label, sig3(total), around, tops])
     print(f"{label:24s} total {sig3(total):>9s} t | " +
           " | ".join(f"{c} {v} ({p}%)" for c, v, p in tops))

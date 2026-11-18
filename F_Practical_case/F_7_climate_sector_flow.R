@@ -103,3 +103,31 @@ ggsave(file.path(FIG, sprintf("Fig_climate_sector_flow_%d.png", YEAR)), fig,
 sec |> select(-txt) |> arrange(climate, group, path) |>
   write_csv(file.path(FIG, sprintf("Fig_climate_sector_flow_%d_data.csv", YEAR)))
 message("written -> Fig_climate_sector_flow_", YEAR, ".pdf/.png + _data.csv")
+
+# ---------------------------------------------------------------------------
+# global panel (same groups, summed over climate zones) -> Supplementary Fig. S7 (left)
+# ---------------------------------------------------------------------------
+glob <- sec |> group_by(group, path) |> summarise(kg = sum(kg), pct = sum(pct), .groups = "drop") |>
+  mutate(txt = if_else(pct >= 0.05, sprintf("%.1f", pct), "<0.1"))
+fig_g <- ggplot(glob, aes(pct, group, fill = path)) +
+  geom_col(position = position_dodge2(preserve = "single", padding = 0.10),
+           colour = "white", linewidth = 0.2, width = 0.82) +
+  geom_text(aes(label = txt),
+            position = position_dodge2(width = 0.82, preserve = "single", padding = 0.10),
+            hjust = -0.16, size = 2.4, colour = "grey25") +
+  scale_fill_manual(values = PAL_SUB, labels = LAB_SUB, name = NULL) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.12)), labels = label_number(suffix = "%")) +
+  labs(x = "share of global eutrophication (%)", y = NULL,
+       caption = str_wrap(paste0("World total ", YEAR, ": ", sprintf("%.1f", sum(glob$kg) / 1e9),
+                                 " Mt O2-eq. Same sector groups as the climate-zone panels."), 76)) +
+  theme_minimal(base_size = 9) +
+  theme(panel.grid.major.y = element_blank(), panel.grid.minor = element_blank(),
+        legend.position = "bottom", plot.caption = element_text(size = 6.8, hjust = 0),
+        plot.margin = margin(4, 14, 4, 4))
+ggsave(file.path(FIG, sprintf("Fig_global_sector_flow_%d.pdf", YEAR)), fig_g,
+       width = 120, height = 80, units = "mm", device = cairo_pdf)
+ggsave(file.path(FIG, sprintf("Fig_global_sector_flow_%d.png", YEAR)), fig_g,
+       width = 120, height = 80, units = "mm", dpi = 300)
+glob |> select(-txt) |> arrange(group, path) |>
+  write_csv(file.path(FIG, sprintf("Fig_global_sector_flow_%d_data.csv", YEAR)))
+message("written -> Fig_global_sector_flow_", YEAR, ".pdf/.png + _data.csv")

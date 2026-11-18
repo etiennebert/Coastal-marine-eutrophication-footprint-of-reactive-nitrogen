@@ -41,10 +41,11 @@ SEC  = np.array([l.split(f"({r}) ", 1)[-1].removesuffix(" industry").removesuffi
 S1 = pd.read_excel(os.path.join(HERE, "SI_2_Supplementary Table.xlsx"),
                    sheet_name="Table S1", header=2)
 S1["seg"] = S1["# Subsegment"].astype(str).str.strip()
-S1["zone"] = S1["Cliamte Zone"].astype(str).str.strip()
-# KNOWN Table S1 defect: the 'X_10' rows are typed as 'X_1' (trailing zero
-# lost), which duplicates 'X_1'. The second occurrence is repaired to 'X_10'
-# here for the join - but fix the xlsx itself before publication.
+zcol = "Climate zone" if "Climate zone" in S1.columns else "Cliamte Zone"   # rebuilt (Nov 2026) / old workbook
+S1["zone"] = S1[zcol].astype(str).str.strip()
+# Old Table S1 workbooks typed the 'X_10' rows as 'X_1' (trailing zero lost),
+# which duplicated 'X_1'; the second occurrence is repaired to 'X_10' for the
+# join. The rebuilt workbook (text identifiers) needs no repair.
 zmap, repaired = {}, []
 for seg, zone in zip(S1["seg"], S1["zone"]):
     if seg in zmap and seg.endswith("_1") and (seg + "0") not in zmap:
@@ -54,7 +55,7 @@ for seg, zone in zip(S1["seg"], S1["zone"]):
         zmap[seg] = zone
 if repaired:
     print("Table S1 repair: duplicated 'X_1' rows read as", ", ".join(repaired),
-          "- correct the xlsx itself before publishing it.")
+          "- old workbook; use the rebuilt SI_2_Supplementary Table.xlsx.")
 def climate(lme):
     return zmap.get(lme) or zmap.get(lme + "_0") or \
            (zmap.get(lme[:-2]) if lme.endswith("_0") else None) or "Unknown"

@@ -66,8 +66,10 @@ BORDER <- list(
 
 SUBSTANCES <- c("Nleach", "NH3", "NOx")
 PAL_SUB <- c(Nleach = "#009E73", NH3 = "#0072B2", NOx = "#E69F00")  # validated
-LAB_SUB <- c(Nleach = "N leaching", NH3 = "NH₃", NOx = "NOₓ")
-PAL_ORI <- c("Non-bordering countries" = "#E69F00", "Bordering countries" = "#0072B2")
+LAB_SUB <- c(Nleach = "N~leaching", NH3 = "NH[3]", NOx = "NO[x]")   # plotmath: subscripts render on every device
+lab_sub <- function(x) parse(text = LAB_SUB[as.character(x)])
+PAL_ORI <- c("International shipping (unassigned)" = "#7F7F7F",
+             "Non-bordering countries" = "#E69F00", "Bordering countries" = "#0072B2")
 Y_LAB   <- expression("eutrophication (kg" ~ O[2] * "-eq" ~ yr^-1 * ")")
 
 THEME <- theme_minimal(base_size = 9) +
@@ -109,11 +111,64 @@ message("years found: ", paste(yrs, collapse = ", "),
         if (length(yrs) < 8) "  << values below are the mean of these years only" else "")
 
 # ---------------------------------------------------------------------------
+# 0b) ANCHORED batch: E_1 ran on the anchored satellite ALONE, so the CBA_vs_PBA
+#     tables lack the two flows that 2_make_anchored_satellites.py set aside:
+#       household driving  (1A3b excess) -> direct emission of the emitting country's own
+#                                           final demand: added to that country, PBA and CBA
+#       international shipping (1A3d excess) -> belongs to no national economy: kept as a
+#                                           separate origin category on both sides
+#     Both are read from the F_5 sector tables (pseudo-sectors). After this block every
+#     sub-segment total equals the territorial (original) total again (checked below).
+# ---------------------------------------------------------------------------
+HH_SEC  <- "Road transport - household"
+INT_SEC <- "Water transport - international (unassigned)"
+INT_REG <- "INT_SHIP"
+if (ANCHORED) {
+  pba_full <- list.files(PBA_DIR, pattern = "_production_full\\.csv$", full.names = TRUE)
+  deltas <- map_dfr(pba_full, function(f) {
+    m <- str_match(basename(f), "^(Nleach|NH3|NOx)_(\\d{4})_(.+?)_production_full\\.csv$")
+    if (is.na(m[1])) return(NULL)
+    read_csv(f, show_col_types = FALSE) |>
+      filter(sector %in% c(HH_SEC, INT_SEC)) |>
+      mutate(flow = m[2], year = as.integer(m[3]), lme = m[4],
+             region = if_else(sector == INT_SEC, INT_REG, producer_region)) |>
+      group_by(flow, year, lme, region) |>
+      summarise(PBA_kgO2 = sum(kgO2), .groups = "drop") |>
+      mutate(CBA_kgO2 = PBA_kgO2, net_import_kgO2 = 0)
+  })
+  if (nrow(deltas) == 0) stop("anchored batch: no household / international-shipping rows in ", PBA_DIR,
+                              " - run  python F_5_sector_tables_from_satellite.py anchored  first")
+  cmp <- bind_rows(cmp |> select(region, PBA_kgO2, CBA_kgO2, net_import_kgO2, flow, year, lme),
+                   deltas |> select(region, PBA_kgO2, CBA_kgO2, net_import_kgO2, flow, year, lme)) |>
+    group_by(region, flow, year, lme) |>
+    summarise(across(c(PBA_kgO2, CBA_kgO2, net_import_kgO2), sum), .groups = "drop") |>
+    inner_join(AREAS, by = "lme") |>
+    mutate(area      = factor(area, levels = AREAS$area),
+           substance = factor(flow, levels = SUBSTANCES))
+  # check against the territorial batch (same totals by construction)
+  orig <- list.files(file.path(BASE, "1. results", "CBA_vs_PBA"), pattern = "\\.csv$", full.names = TRUE)
+  if (length(orig)) {
+    ot <- map_dfr(orig, function(f) {
+      m <- str_match(basename(f), "^(Nleach|NH3|NOx)_(\\d{4})_(.+)\\.csv$")
+      if (is.na(m[1])) return(NULL)
+      tibble(flow = m[2], year = as.integer(m[3]), lme = m[4],
+             tot_orig = sum(read_csv(f, show_col_types = FALSE)$PBA_kgO2))
+    })
+    chk <- cmp |> group_by(flow, year, lme) |> summarise(tot = sum(PBA_kgO2), .groups = "drop") |>
+      inner_join(ot, by = c("flow", "year", "lme")) |> mutate(dev = abs(tot - tot_orig) / pmax(tot_orig, 1))
+    message(sprintf("anchored + deltas vs territorial totals: max relative deviation %.1e (%d flow-year-site tables)",
+                    max(chk$dev), nrow(chk)))
+    if (max(chk$dev) > 1e-4) stop("anchored batch does not add up to the territorial totals - rerun F_5 anchored")
+  }
+}
+
+# ---------------------------------------------------------------------------
 # 1) FIGURE 2 - PBA | CBA, stacked bordering vs non-bordering (mean over years)
 # ---------------------------------------------------------------------------
 f2 <- cmp |>
-  mutate(origin = if_else(map2_lgl(region, lme, ~ .x %in% BORDER[[.y]]),
-                          "Bordering countries", "Non-bordering countries")) |>
+  mutate(origin = case_when(region == INT_REG ~ "International shipping (unassigned)",
+                            map2_lgl(region, lme, ~ .x %in% BORDER[[.y]]) ~ "Bordering countries",
+                            TRUE ~ "Non-bordering countries")) |>
   group_by(area, year, substance, origin) |>
   summarise(PBA = sum(PBA_kgO2), CBA = sum(CBA_kgO2), .groups = "drop") |>
   group_by(area, substance, origin) |>
@@ -121,25 +176,30 @@ f2 <- cmp |>
   pivot_longer(c(PBA, CBA), names_to = "side", values_to = "kgO2") |>
   mutate(side   = factor(side, c("PBA", "CBA"),
                          labels = c("Production (PBA)", "Consumption (CBA)")),
-         origin = factor(origin, c("Non-bordering countries", "Bordering countries")))
+         origin = factor(origin, names(PAL_ORI)))
 
 p2 <- ggplot(f2, aes(substance, kgO2, fill = origin)) +
   geom_col(colour = "white", linewidth = 0.25, width = 0.65) +
   facet_grid(rows = vars(area), cols = vars(side), scales = "free_y") +
   scale_fill_manual(values = PAL_ORI, breaks = names(PAL_ORI)) +
-  scale_x_discrete(labels = LAB_SUB) +
+  scale_x_discrete(labels = lab_sub) +
   scale_y_continuous(labels = label_number(scale_cut = cut_short_scale())) +
   labs(y = Y_LAB) + THEME
 p2 <- p2 + plot_annotation(
   caption = str_wrap(paste0("Mean over ", paste(range(yrs), collapse = "-"),
                    " (", length(yrs), " year(s)). Bordering countries as in Table 1. ",
                    "Per bar, production and consumption totals are equal by mass balance;",
-                   " the bordering share differs."), 100))
+                   " the bordering share differs.",
+                   if (ANCHORED) paste0(" GLORIA-anchored accounting: household driving is booked to",
+                   " the emitting country on both sides; international shipping absent from every",
+                   " national account is shown as its own (unassigned) category.") else ""), 100))
 save_fig(p2, "Fig2_PBA_CBA_bordering", 180, 230)
 
 # the numbers behind Fig 2, for the text
 f2 |> group_by(area, side) |>
   summarise(nonborder_pct = 100 * sum(kgO2[origin == "Non-bordering countries"]) / sum(kgO2),
+            border_pct    = 100 * sum(kgO2[origin == "Bordering countries"]) / sum(kgO2),
+            intl_ship_pct = 100 * sum(kgO2[origin == "International shipping (unassigned)"]) / sum(kgO2),
             total_kgO2 = sum(kgO2), .groups = "drop") |>
   write_csv(file.path(FIG, "Fig2_bordering_shares.csv"))
 
@@ -160,6 +220,15 @@ pba_d <- map_dfr(pba_files, function(f) {
     mutate(flow = m[2], year = as.integer(m[3]), lme = m[4])
 })
 OTHERS <- "Others (sectors <5% each)"
+SHORT_SEC <- c("Water transport - international (unassigned)" = "International shipping (unassigned)",
+               "Road transport - household" = "Household driving",
+               "Electric power generation, transmission and distribution" = "Electricity generation and supply",
+               "Growing vegetables, roots, tubers" = "Vegetables, roots and tubers",
+               "Growing fruits and nuts" = "Fruits and nuts",
+               "Growing beverage crops (coffee, tea etc)" = "Beverage crops",
+               "Growing cereals n.e.c" = "Other cereals", "Growing crops n.e.c." = "Other crops",
+               "Growing wheat" = "Wheat", "Growing maize" = "Maize", "Growing rice" = "Rice",
+               "Raising of cattle" = "Cattle raising", "Water transport" = "Water transport (national)")
 sec <- pba_d |>
   inner_join(AREAS, by = "lme") |>
   mutate(area = factor(area, levels = AREAS$area),
@@ -171,7 +240,7 @@ sec <- pba_d |>
   group_by(area) |>
   mutate(share_sector = ave(kg, sector, FUN = sum) / sum(kg)) |>
   ungroup() |>
-  mutate(label = if_else(share_sector >= 0.05, str_trunc(sector, 42), OTHERS)) |>
+  mutate(label = if_else(share_sector >= 0.05, str_trunc(recode(sector, !!!SHORT_SEC), 42), OTHERS)) |>
   group_by(area, label, substance) |>
   summarise(kg = sum(kg), .groups = "drop")
 
@@ -184,7 +253,7 @@ for (a in intersect(levels(sec$area), unique(as.character(sec$area)))) {
   dd$label <- factor(dd$label, levels = lv)
   panels[[a]] <- ggplot(dd, aes(kg, label, fill = substance)) +
     geom_col(colour = "white", linewidth = 0.25, width = 0.72) +
-    scale_fill_manual(values = PAL_SUB, labels = LAB_SUB, drop = FALSE) +
+    scale_fill_manual(values = PAL_SUB, labels = lab_sub, drop = FALSE) +
     scale_x_continuous(labels = label_number(scale_cut = cut_short_scale())) +
     labs(subtitle = a, x = NULL, y = NULL) + THEME +
     theme(plot.subtitle = element_text(face = "bold", colour = "black"))
@@ -242,9 +311,9 @@ lastA <- pbA |> group_by(area) |> slice_max(year, n = 1) |> ungroup() |>
   mutate(exhaust = if_else(!is.na(pp_yr) & pp_yr < 0, year + remaining_sh / (-pp_yr), NA_real_),
          lbl = case_when(
            is.na(pp_yr)                 ~ sprintf("%s\n%.1f%%", as.character(area), remaining_sh),
-           !is.na(exhaust) & exhaust <= 2200 ~ sprintf("%s\n%.1f%% · −%.2f pp/yr · exhausted ~%d",
+           !is.na(exhaust) & exhaust <= 2200 ~ sprintf("%s\n%.1f%% | -%.2f pp/yr | exhausted ~%d",
                                                        as.character(area), remaining_sh, -pp_yr, round(exhaust)),
-           TRUE                         ~ sprintf("%s\n%.1f%% · −%.2f pp/yr",
+           TRUE                         ~ sprintf("%s\n%.1f%% | -%.2f pp/yr",
                                                   as.character(area), remaining_sh, -pp_yr))) |>
   arrange(remaining_sh) |>
   mutate(y_lbl = purrr::accumulate(remaining_sh, ~ max(.y, .x + 1.5)))  # de-collide labels upward
@@ -259,7 +328,7 @@ p_top <- ggplot(pbA, aes(year, remaining_sh, colour = area)) +
             lineheight = 0.95, show.legend = FALSE) +
   scale_colour_manual(values = palA) +
   scale_x_continuous(breaks = yrs, expand = expansion(mult = c(0.04, 0.50))) +
-  scale_y_continuous(labels = label_number(suffix = "%")) +
+  scale_y_continuous(labels = label_number(suffix = "%"), expand = expansion(mult = c(0.12, 0.05))) +
   labs(title = "Safe operating space still available",
        subtitle = "share of SOS 1 not yet consumed by the cumulative pressure since 2015 (zoomed axis)",
        y = "% of SOS 1 still available") + THEME +
@@ -275,7 +344,7 @@ p_bot <- ggplot(pbB, aes(year, Icum)) +
                      expand = expansion(mult = c(0, 0.18))) +
   labs(title = "Sub-segments with no space at all (SOS 1 = 0)",
        subtitle = "cumulative overshoot since 2015 - the boundary allows no additional pressure",
-       y = paste0("cumulative ", Y_LAB)) + THEME
+       y = expression("cumulative eutrophication (kg" ~ O[2] * "-eq)")) + THEME
 fig4 <- (p_top / p_bot) + plot_layout(heights = c(1.15, 1)) + plot_annotation(
   tag_levels = "a",            # panels a (space left) / b (boundary consumed)
   caption = str_wrap(paste0("Cumulative pressure = all three pathways summed from 2015, all ",
