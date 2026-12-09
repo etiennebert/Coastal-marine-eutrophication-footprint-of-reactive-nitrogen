@@ -121,3 +121,8 @@ tpdc_login.*
 **/[0-9]. EDGAR*/*
 !**/[0-9]. EDGAR*/*.py
 **/_to_delete/
+
+!0_shape_files/7_Caspian_basins/Caspian_basins_PCR2.csv
+_before_Caspian_fix_26Nov2026/
+D_Final_Database/summary_before_full_run.csv
+run.log

@@ -19,9 +19,9 @@ REM ---- step toggles ---------------------------------------------------------
 set RUN_PREP_EDGAR=0
 set RUN_FFMAR=0
 set RUN_CROP=1
-set RUN_GRAZING=0
-set RUN_NH3=1
-set RUN_NOX=1
+set RUN_GRAZING=1
+set RUN_NH3=0
+set RUN_NOX=0
 set RUN_HARMONISE=1
 set RUN_NLEACH_TABLES=1
 set RUN_SATELLITES=1

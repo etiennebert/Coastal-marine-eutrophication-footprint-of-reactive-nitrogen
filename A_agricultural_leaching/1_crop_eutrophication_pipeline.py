@@ -73,6 +73,7 @@ AREA_FILE   = os.path.join(ADAL_DIR, "Harvested_area_1961-2020.h5")
 BASIN_SHP   = os.path.join(SHAPES, "3_BasinID_shape_PCR2", "BasinID_PCR2.shp")
 MOUTH_CSV   = os.path.join(HERE, "MouthID_PCR2.csv")
 LME_SHP     = os.path.join(SHAPES, "2_LME shape files", "cLME_ss_full.shp")
+CASPIAN_CSV = os.path.join(SHAPES, "7_Caspian_basins", "Caspian_basins_PCR2.csv")   # basins ending in the Caspian (fix 26 Nov 2026)
 FFX_CSV     = os.path.join(HERE, "3. CFs", "FFmar_XF_basin.csv")       # marine tail per river basin (optional)
 FFS_CSV     = os.path.join(HERE, "3. CFs", "FFmar_XF_subsegment.csv")  # sub-segment fallback (optional)
 
@@ -147,6 +148,17 @@ xwalk = (gpd.sjoin_nearest(mouths.to_crs(CRS_M), lme.to_crs(CRS_M), how="left", 
 xwalk["BasinID"] = xwalk["BasinID"].astype("Int64")
 pts = pts.merge(xwalk, on="BasinID", how="left")                   # cell -> basin -> LME
 print("A3  BasinID -> LME crosswalk merged")
+
+# %% A3b) CLOSED BASINS (fix of 26 Nov 2026): rivers that end in the CASPIAN SEA reach no coastal sub-segment.
+#   The Caspian has no outlet to the ocean and is not one of the 305 sub-segments, so the nearest-sea join above
+#   attached these mouths to the Black Sea or the Arabian Sea, 534 to 1,288 km away (same attribution in the CF
+#   source table SOS_airgrid.xls). The 126 basins are listed in 0_shape_files/7_Caspian_basins (see README there).
+#   Their cells KEEP their place in the cell table (so crop shares and cells per 0.5 deg box do not change), but get
+#   no sub-segment; PART B leaves them out, exactly like a basin that does not drain to a coastal sea.
+caspian  = pd.read_csv(CASPIAN_CSV)["BasinID"].astype("Int64")
+closed   = pts["BasinID"].isin(caspian)
+pts.loc[closed, ["LME_nb_f_1", "LME_NAME"]] = np.nan
+print("A3b %d cells in %d Caspian basins -> no coastal sub-segment" % (int(closed.sum()), pts.loc[closed, "BasinID"].nunique()))
 
 #   PLUS: the marine tail XF/removal_final of each cell's BASIN (SOS_airgrid vintage - the
 #   one CF_arable was built from; validated: CF/tail saturates at 1). Small basins missing
@@ -381,6 +393,7 @@ for Y in YEARS:
                   + np.floor((box["lon"] + 180) / 0.5).astype(int))
 
     a = alloc.merge(box[["cid", "L_box"]], on="cid", how="left")
+    a = a.dropna(subset=["LME_nb_f_1"])                      # A3b: cells of Caspian basins reach no coastal sub-segment
     a["crop_leaching_MtN"] = a["L_box"] * a["share"]         # split the box total by crop share
     a["eutrophication"]    = a["crop_leaching_MtN"] * KG_PER_MT * a["CF"]   # result in kg O2 (marine O2 depletion) = kg N x CF[kg O2 per kg N] (Cosme & Hauschild)
     a["N_reaching_MtN"]    = a["crop_leaching_MtN"] * a["Fraction_N_marine"]    # Mt N ENTERING the receiving water (NaN without FFmar_XF)

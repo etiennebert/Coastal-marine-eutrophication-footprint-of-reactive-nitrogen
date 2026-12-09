@@ -2,24 +2,24 @@ build_report.txt - rewritten by the verify step
 source = harmonised parquet | placed = matrix sum | excluded = out of GLORIA
 scope (ABNJ high seas, Antarctica) | unmatched = mapping failures (must be 0)
 
-Nleach 2015 : source 1.804763e+10 = placed 1.804763e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +0.0e+00  OK
-Nleach 2016 : source 1.812315e+10 = placed 1.812315e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid -3.8e-06  OK
-Nleach 2017 : source 1.820603e+10 = placed 1.820603e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid -7.6e-06  OK
-Nleach 2018 : source 1.828276e+10 = placed 1.828276e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +0.0e+00  OK
-Nleach 2019 : source 1.836570e+10 = placed 1.836570e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +0.0e+00  OK
-Nleach 2020 : source 1.844720e+10 = placed 1.844720e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +3.8e-06  OK
-Nleach 2021 : source 1.846266e+10 = placed 1.846266e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +0.0e+00  OK
-Nleach 2022 : source 1.847812e+10 = placed 1.847812e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +0.0e+00  OK
+Nleach 2015 : source 1.774093e+10 = placed 1.774093e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid -3.8e-06  OK
+Nleach 2016 : source 1.780675e+10 = placed 1.780675e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +3.8e-06  OK
+Nleach 2017 : source 1.788142e+10 = placed 1.788142e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid -3.8e-06  OK
+Nleach 2018 : source 1.794850e+10 = placed 1.794850e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +0.0e+00  OK
+Nleach 2019 : source 1.802192e+10 = placed 1.802192e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +0.0e+00  OK
+Nleach 2020 : source 1.809491e+10 = placed 1.809491e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +0.0e+00  OK
+Nleach 2021 : source 1.810483e+10 = placed 1.810483e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +0.0e+00  OK
+Nleach 2022 : source 1.811475e+10 = placed 1.811475e+10 + excluded 0.000e+00 + unmatched 0.000e+00 | resid +0.0e+00  OK
 
 -- Nleach build notes --
-Nleach 2015 : placed 1.804763e+10 kg O2 in 4088 nonzero cells
-Nleach 2016 : placed 1.812315e+10 kg O2 in 4141 nonzero cells
-Nleach 2017 : placed 1.820603e+10 kg O2 in 4059 nonzero cells
-Nleach 2018 : placed 1.828276e+10 kg O2 in 4054 nonzero cells
-Nleach 2019 : placed 1.836570e+10 kg O2 in 4055 nonzero cells
-Nleach 2020 : placed 1.844720e+10 kg O2 in 4028 nonzero cells
-Nleach 2021 : placed 1.846266e+10 kg O2 in 4054 nonzero cells
-Nleach 2022 : placed 1.847812e+10 kg O2 in 4054 nonzero cells
+Nleach 2015 : placed 1.774093e+10 kg O2 in 4032 nonzero cells
+Nleach 2016 : placed 1.780675e+10 kg O2 in 4075 nonzero cells
+Nleach 2017 : placed 1.788142e+10 kg O2 in 3993 nonzero cells
+Nleach 2018 : placed 1.794850e+10 kg O2 in 3988 nonzero cells
+Nleach 2019 : placed 1.802192e+10 kg O2 in 3989 nonzero cells
+Nleach 2020 : placed 1.809491e+10 kg O2 in 3964 nonzero cells
+Nleach 2021 : placed 1.810483e+10 kg O2 in 3990 nonzero cells
+Nleach 2022 : placed 1.811475e+10 kg O2 in 3990 nonzero cells
 NH3    2015 : source 1.558561e+10 = placed 1.558532e+10 + excluded 2.897e+05 + unmatched 0.000e+00 | resid +6.4e-07  OK
 NH3    2016 : source 1.545378e+10 = placed 1.545348e+10 + excluded 3.038e+05 + unmatched 0.000e+00 | resid +1.0e-06  OK
 NH3    2017 : source 1.532514e+10 = placed 1.532482e+10 + excluded 3.220e+05 + unmatched 0.000e+00 | resid +3.0e-06  OK
